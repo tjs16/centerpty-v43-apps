@@ -1,0 +1,4 @@
+Routes are loaded by CenterWaServiceProvider from Routes/web.php and Routes/api.php.
+Verify on the test install: (1) the admin auth middleware group used by 6amMart 4.3 admin,
+(2) that /admin/centerwa/settings sits behind admin login, (3) api prefix behaviour.
+Do not expose the message-send endpoint publicly without auth/rate-limiting in production.

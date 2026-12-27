@@ -1,0 +1,18 @@
+{
+  "name": "CenterWa",
+  "alias": "centerwa",
+  "description": "Original GPL-3.0 WhatsApp gateway connector for Centerpty admin. Staging only, dry-run by default.",
+  "keywords": [
+    "centerpty",
+    "6ammart",
+    "whatsapp",
+    "gateway",
+    "crm"
+  ],
+  "priority": 0,
+  "providers": [
+    "Modules\\CenterWa\\Providers\\CenterWaServiceProvider"
+  ],
+  "files": [],
+  "version": "0.1.2"
+}

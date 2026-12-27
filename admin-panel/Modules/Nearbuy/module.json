@@ -1,0 +1,13 @@
+{
+    "name": "Nearbuy",
+    "alias": "nearbuy",
+    "description": "NearBuy Marts SMS gateway with SMS fallback support",
+    "keywords": ["sms", "nearbuy", "otp", "messaging"],
+    "priority": 0,
+    "providers": [
+        "Modules\\Nearbuy\\Providers\\NearbuyServiceProvider"
+    ],
+    "aliases": {},
+    "files": [],
+    "requires": []
+}
