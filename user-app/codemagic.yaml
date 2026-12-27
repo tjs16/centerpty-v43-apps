@@ -1,0 +1,80 @@
+# Prepared locally 2026-12-21 for owner review. NOT pushed, NOT triggered.
+# Purpose: build the patched User iOS source as version 4.0.2 build 31 WITHOUT
+# NSUserTrackingUsageDescription / ATT request (LoginTracking.limited patch),
+# produce an IPA artifact for owner checking, then (next segment, owner-approved)
+# upload to App Store Connect and swap Build 30 -> 31.
+#
+# Prerequisites before first run (none evidenced in the tree today):
+#  1. This source must live in a GitHub repo Codemagic can access. The local tree
+#     currently has no .git. Pushing/creating a repo needs explicit owner go-ahead.
+#  2. iOS code signing in Codemagic for bundle id com.centerpty.userapp:
+#     distribution certificate + App Store provisioning profile uploaded in the
+#     Codemagic UI, OR automatic signing via an App Store Connect API key
+#     integration. No certs/profiles/ExportOptions.plist exist in this tree.
+#  3. App Store Connect publish credentials (bottom TODO) only if publishing
+#     from Codemagic; otherwise download the IPA artifact and upload manually.
+
+workflows:
+  ios-release-402-31:
+    name: iOS Release 4.0.2 (31) no-tracking
+
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.centerpty.userapp
+      vars:
+        APP_VERSION_NAME: "4.0.2"
+        APP_BUILD_NUMBER: "31"
+        # TODO(owner): add these as SECURE environment variables in Codemagic
+        # before enabling signing automation / publishing. Names only here:
+        # APP_STORE_CONNECT_ISSUER_ID
+        # APP_STORE_CONNECT_KEY_ID
+        # APP_STORE_CONNECT_PRIVATE_KEY
+
+    scripts:
+      - name: Verify tracking block removed
+        script: |
+          set -e
+          if grep -R "NSUserTrackingUsageDescription" ios; then
+            echo "FAIL: NSUserTrackingUsageDescription still present in ios/"
+            exit 1
+          fi
+          if grep -R "appTrackingTransparency" lib; then
+            echo "FAIL: ATT request still present in lib/"
+            exit 1
+          fi
+          grep -n "LoginTracking.limited" lib/helper/facebook_login_helper.dart
+
+      - name: Align bundle id to ASC app (no-op if already aligned)
+        script: |
+          set -e
+          # This tree's pbxproj still carries the vendor bundle id
+          # com.sixamtech.6amMart for the Runner target; the ASC app is
+          # com.centerpty.userapp. Replace only that exact id (Runner configs).
+          perl -i -pe 's/com\.sixamtech\.6amMart/com.centerpty.userapp/g' ios/Runner.xcodeproj/project.pbxproj
+          grep -n "PRODUCT_BUNDLE_IDENTIFIER = com.centerpty.userapp" ios/Runner.xcodeproj/project.pbxproj | head -3
+
+      - name: Flutter pub get
+        script: flutter pub get
+
+      - name: Build IPA (explicit 4.0.2 + 31)
+        # pubspec.yaml in this tree says 1.0.0+31; the flags below pin the
+        # ASC version/build. Flutter runs pod install as part of build ipa.
+        script: flutter build ipa --release --build-name=4.0.2 --build-number=31
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/ipa/ExportOptions.plist
+
+    # TODO(owner, next segment only): enable publishing ONLY after the secure
+    # variables above exist in Codemagic and code signing is set up. Left
+    # commented out on purpose so this file cannot publish by accident:
+    # publishing:
+    #   app_store_connect:
+    #     issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+    #     key_id: $APP_STORE_CONNECT_KEY_ID
+    #     private_key: $APP_STORE_CONNECT_PRIVATE_KEY
+    #     submit_to_testflight: false

@@ -1,0 +1,32 @@
+import 'package:sixam_mart_store/features/reports/domain/models/earning_report_model.dart';
+import 'package:sixam_mart_store/features/reports/domain/models/expense_model.dart';
+import 'package:sixam_mart_store/features/reports/domain/models/report_tab_model.dart';
+import 'package:sixam_mart_store/features/reports/domain/models/tax_report_model.dart';
+import 'package:sixam_mart_store/features/reports/domain/repositories/report_repository_interface.dart';
+import 'package:sixam_mart_store/features/reports/domain/services/report_service_interface.dart';
+
+class ReportService implements ReportServiceInterface {
+  final ReportRepositoryInterface reportRepositoryInterface;
+  ReportService({required this.reportRepositoryInterface});
+
+  @override
+  Future<ExpenseBodyModel?> getExpenseList({required int offset, required int? storeId, required String? from, required String? to,  required String? searchText}) async {
+    return await reportRepositoryInterface.getExpenseList(offset: offset, storeId: storeId, from: from, to: to, searchText: searchText);
+  }
+
+  @override
+  Future<TaxReportModel?> getTaxReport({required int offset, required int? storeId, required String? from, required String? to}) async {
+    return await reportRepositoryInterface.getTaxReport(offset: offset, storeId: storeId, from: from, to: to);
+  }
+
+  @override
+  Future<EarningReportModel?> getEarningReport({required int offset, required int? storeId, required String? from, required String? to, required String type}) async {
+    return await reportRepositoryInterface.getEarningReport(offset: offset, storeId: storeId, from: from, to: to, type: type);
+  }
+
+  @override
+  Future<List<ReportTabModel>?> getReportTabs() async {
+    return await reportRepositoryInterface.getReportTabs();
+  }
+
+}

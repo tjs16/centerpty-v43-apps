@@ -1,0 +1,114 @@
+import 'package:sixam_mart_store/features/store/domain/models/item_model.dart';
+import 'package:sixam_mart_store/helper/data_parser_helper.dart';
+
+class CouponBodyModel {
+  int? id;
+  String? title;
+  String? code;
+  String? startDate;
+  String? expireDate;
+  // num: the API sends whole numbers and decimals (12.5) alike.
+  num? minPurchase;
+  num? maxDiscount;
+  num? discount;
+  String? discountType;
+  String? couponType;
+  int? limit;
+  int? status;
+  String? createdAt;
+  String? updatedAt;
+  String? data;
+  int? totalUses;
+  String? createdBy;
+  List<String>? customerId;
+  String? slug;
+  int? restaurantId;
+  List<Translation>? translations;
+
+  CouponBodyModel({
+    this.id,
+    this.title,
+    this.code,
+    this.startDate,
+    this.expireDate,
+    this.minPurchase,
+    this.maxDiscount,
+    this.discount,
+    this.discountType,
+    this.couponType,
+    this.limit,
+    this.status,
+    this.createdAt,
+    this.updatedAt,
+    this.data,
+    this.totalUses,
+    this.createdBy,
+    this.customerId,
+    this.slug,
+    this.restaurantId,
+    this.translations,
+  });
+
+  CouponBodyModel.fromJson(Map<String, dynamic> json) {
+    id = json['id'];
+    title = json['title'];
+    code = json['code'];
+    startDate = json['start_date'];
+    expireDate = json['expire_date'];
+    minPurchase = _parseAmount(json['min_purchase']);
+    maxDiscount = _parseAmount(json['max_discount']);
+    discount = _parseAmount(json['discount']);
+    discountType = json['discount_type'];
+    couponType = json['coupon_type'];
+    limit = json['limit'];
+    status = json['status'];
+    createdAt = json['created_at'];
+    updatedAt = json['updated_at'];
+    data = json['data'];
+    totalUses = json['total_uses'];
+    createdBy = json['created_by'];
+    customerId = json['customer_id'].cast<String>();
+    slug = json['slug'];
+    restaurantId = json['restaurant_id'];
+    if (json['translations'] != null) {
+      translations = [];
+      json['translations'].forEach((v) {
+        translations!.add(Translation.fromJson(v));
+      });
+    }
+  }
+
+  /// Through [DataParserHelper], as the other models do; a whole value stays an int so `10` doesn't show as `10.0`.
+  static num? _parseAmount(dynamic value) {
+    final double? amount = DataParserHelper.parseDouble(value, keepDefaultZero: false);
+    return amount != null && amount % 1 == 0 ? amount.toInt() : amount;
+  }
+
+  Map<String, dynamic> toJson() {
+    final Map<String, dynamic> data = <String, dynamic>{};
+    data['id'] = id;
+    data['title'] = title;
+    data['code'] = code;
+    data['start_date'] = startDate;
+    data['expire_date'] = expireDate;
+    data['min_purchase'] = minPurchase;
+    data['max_discount'] = maxDiscount;
+    data['discount'] = discount;
+    data['discount_type'] = discountType;
+    data['coupon_type'] = couponType;
+    data['limit'] = limit;
+    data['status'] = status;
+    data['created_at'] = createdAt;
+    data['updated_at'] = updatedAt;
+    data['data'] = this.data;
+    data['total_uses'] = totalUses;
+    data['created_by'] = createdBy;
+    data['customer_id'] = customerId;
+    data['slug'] = slug;
+    data['restaurant_id'] = restaurantId;
+    if (translations != null) {
+      data['translations'] = translations!.map((v) => v.toJson()).toList();
+    }
+    return data;
+  }
+}

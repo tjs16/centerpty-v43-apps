@@ -1,0 +1,56 @@
+import 'package:geolocator/geolocator.dart';
+
+extension PositionCopyWith on Position {
+  /// [Position] is immutable, so a changed fix is a new one.
+  Position copyWith({
+    double? latitude,
+    double? longitude,
+    DateTime? timestamp,
+    double? accuracy,
+    double? altitude,
+    double? altitudeAccuracy,
+    double? heading,
+    double? headingAccuracy,
+    double? speed,
+    double? speedAccuracy,
+    int? floor,
+    bool? isMocked,
+    double? verticalSpeed,
+    double? verticalSpeedAccuracy,
+    bool? hasAccuracy,
+    bool? hasAltitude,
+    bool? hasAltitudeAccuracy,
+    bool? hasHeading,
+    bool? hasHeadingAccuracy,
+    bool? hasSpeed,
+    bool? hasSpeedAccuracy,
+    bool? hasVerticalSpeed,
+    bool? hasVerticalSpeedAccuracy,
+  }) {
+    return Position(
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      timestamp: timestamp ?? this.timestamp,
+      accuracy: accuracy ?? this.accuracy,
+      altitude: altitude ?? this.altitude,
+      altitudeAccuracy: altitudeAccuracy ?? this.altitudeAccuracy,
+      heading: heading ?? this.heading,
+      headingAccuracy: headingAccuracy ?? this.headingAccuracy,
+      speed: speed ?? this.speed,
+      speedAccuracy: speedAccuracy ?? this.speedAccuracy,
+      floor: floor ?? this.floor,
+      isMocked: isMocked ?? this.isMocked,
+      verticalSpeed: verticalSpeed ?? this.verticalSpeed,
+      verticalSpeedAccuracy: verticalSpeedAccuracy ?? this.verticalSpeedAccuracy,
+      hasAccuracy: hasAccuracy ?? this.hasAccuracy,
+      hasAltitude: hasAltitude ?? this.hasAltitude,
+      hasAltitudeAccuracy: hasAltitudeAccuracy ?? this.hasAltitudeAccuracy,
+      hasHeading: hasHeading ?? this.hasHeading,
+      hasHeadingAccuracy: hasHeadingAccuracy ?? this.hasHeadingAccuracy,
+      hasSpeed: hasSpeed ?? this.hasSpeed,
+      hasSpeedAccuracy: hasSpeedAccuracy ?? this.hasSpeedAccuracy,
+      hasVerticalSpeed: hasVerticalSpeed ?? this.hasVerticalSpeed,
+      hasVerticalSpeedAccuracy: hasVerticalSpeedAccuracy ?? this.hasVerticalSpeedAccuracy,
+    );
+  }
+}

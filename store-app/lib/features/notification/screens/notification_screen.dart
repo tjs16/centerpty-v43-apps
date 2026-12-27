@@ -1,0 +1,133 @@
+import 'package:sixam_mart_store/features/auth/controllers/auth_controller.dart';
+import 'package:sixam_mart_store/features/notification/controllers/notification_controller.dart';
+import 'package:sixam_mart_store/features/notification/domain/models/notification_model.dart';
+import 'package:sixam_mart_store/helper/notification_helper.dart';
+import 'package:sixam_mart_store/helper/date_converter_helper.dart';
+import 'package:sixam_mart_store/helper/route_helper.dart';
+import 'package:sixam_mart_store/util/dimensions.dart';
+import 'package:sixam_mart_store/util/styles.dart';
+import 'package:sixam_mart_store/common/widgets/custom_app_bar_widget.dart';
+import 'package:sixam_mart_store/common/widgets/custom_image_widget.dart';
+import 'package:sixam_mart_store/features/notification/widgets/notification_details_bottom_sheet_widget.dart';
+import 'package:sixam_mart_store/common/widgets/custom_bottom_sheet_widget.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+class NotificationScreen extends StatefulWidget {
+  final bool fromNotification;
+  const NotificationScreen({super.key, this.fromNotification = false});
+
+  @override
+  State<NotificationScreen> createState() => _NotificationScreenState();
+}
+
+class _NotificationScreenState extends State<NotificationScreen> {
+
+  @override
+  void initState() {
+    super.initState();
+
+    Get.find<NotificationController>().getNotificationList();
+
+  }
+  @override
+  Widget build(BuildContext context) {
+
+    return PopScope(
+      canPop: Navigator.canPop(context),
+      onPopInvokedWithResult: (didPop, result) {
+        if(widget.fromNotification && !didPop) {
+          Get.offAllNamed(RouteHelper.getInitialRoute());
+        } else {
+          return;
+        }
+      },
+      child: Scaffold(
+        appBar: CustomAppBarWidget(title: 'notification'.tr, onTap: (){
+          if(widget.fromNotification){
+            Get.offAllNamed(RouteHelper.getInitialRoute());
+          }else{
+            Get.back();
+          }
+        }),
+        body: GetBuilder<NotificationController>(builder: (notificationController) {
+          if(notificationController.notificationList != null) {
+            notificationController.saveSeenNotificationCount(notificationController.notificationList!.length);
+          }
+          List<DateTime> dateTimeList = [];
+          return notificationController.notificationList != null ? notificationController.notificationList!.isNotEmpty ? RefreshIndicator(
+            onRefresh: () async {
+              await notificationController.getNotificationList();
+            },
+            child: SingleChildScrollView(child: ListView.builder(
+              itemCount: notificationController.notificationList!.length,
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              shrinkWrap: true,
+              itemBuilder: (context, index) {
+                DateTime originalDateTime = DateConverterHelper.dateTimeStringToDate(notificationController.notificationList![index].createdAt!);
+                DateTime convertedDate = DateTime(originalDateTime.year, originalDateTime.month, originalDateTime.day);
+                bool addTitle = false;
+                if(!dateTimeList.contains(convertedDate)) {
+                  addTitle = true;
+                  dateTimeList.add(convertedDate);
+                }
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+
+                  addTitle ? Padding(
+                    padding: const EdgeInsets.fromLTRB(Dimensions.paddingSizeSmall, Dimensions.paddingSizeSmall, Dimensions.paddingSizeSmall, 0),
+                    child: Text(DateConverterHelper.dateTimeStringToDateOnly(notificationController.notificationList![index].createdAt!)),
+                  ) : const SizedBox(),
+
+                  ListTile(
+                    onTap: () async {
+                      final NotificationModel notification = notificationController.notificationList![index];
+                      // Opens the order, trip, booking … it is about; one with no screen of its own shows its details.
+                      final bool opened = await NotificationHelper.openFromList(notification);
+                      if(!opened && context.mounted) {
+                        showCustomBottomSheet(child: NotificationDetailsBottomSheetWidget(notificationModel: notification));
+                      }
+                    },
+                    leading: ClipOval(child: CustomImageWidget(
+                      isNotification: true,
+                      height: 40, width: 40, fit: BoxFit.cover,
+                      image: '${notificationController.notificationList![index].imageFullUrl}',
+                    )),
+                    title: Text(
+                      notificationController.notificationList![index].title ?? '',
+                      style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall),
+                    ),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(
+                        notificationController.notificationList![index].description ?? '',
+                        style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall),
+                        maxLines: 2, overflow: TextOverflow.ellipsis,
+                      ),
+
+                      // Which store the notification belongs to. Only at business level (main dashboard):
+                      // inside a store they are all that store's. Hidden while the API does not send it.
+                      if(Get.find<AuthController>().selectedStoreId == null && (notificationController.notificationList![index].storeName ?? '').isNotEmpty) ...[
+                        const SizedBox(height: Dimensions.paddingSizeExtraSmall),
+                        Text(
+                          '${'for'.tr}: ${notificationController.notificationList![index].storeName}',
+                          style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor),
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ]),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall),
+                    child: Divider(color: Theme.of(context).disabledColor),
+                  ),
+
+                ]);
+              },
+            )),
+          ) : Center(child: Text('no_notification_found'.tr)) : const Center(child: CircularProgressIndicator());
+        }),
+      ),
+    );
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "project_info": {
+    "project_number": "702193467222",
+    "firebase_url": "https://centerpty-a4ff1-default-rtdb.firebaseio.com",
+    "project_id": "centerpty-a4ff1",
+    "storage_bucket": "centerpty-a4ff1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:702193467222:android:69d683e0fcfccc736660f7",
+        "android_client_info": {
+          "package_name": "com.centerpty.delivery"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "702193467222-oj5843656ititke3flmcnhlh8e0qda5q.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.centerpty.delivery",
+            "certificate_hash": "7584ebd44fdb8e9bef2f6f93d9730c846ace554e"
+          }
+        },
+        {
+          "client_id": "702193467222-banvvpgqd29bq73c2coanc6ddkemje4h.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIyxBDKvsLasv3x5jeVIvVqSH3_8s05kU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "702193467222-banvvpgqd29bq73c2coanc6ddkemje4h.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "702193467222-4508v7letprikc54jligfkqvqsd2dnuk.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.centerpty.store"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:702193467222:android:1accf9818a1278f36660f7",
+        "android_client_info": {
+          "package_name": "com.centerpty.store"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "702193467222-ce143764i177a8ga80u9j9fd7defdtk1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.centerpty.store",
+            "certificate_hash": "7584ebd44fdb8e9bef2f6f93d9730c846ace554e"
+          }
+        },
+        {
+          "client_id": "702193467222-banvvpgqd29bq73c2coanc6ddkemje4h.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIyxBDKvsLasv3x5jeVIvVqSH3_8s05kU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "702193467222-banvvpgqd29bq73c2coanc6ddkemje4h.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "702193467222-4508v7letprikc54jligfkqvqsd2dnuk.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.centerpty.store"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:702193467222:android:8cdc08325b6ec1d56660f7",
+        "android_client_info": {
+          "package_name": "com.centerpty.userapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "702193467222-fq6j9kaf9c77lm14ftr0dl77j9slhuju.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.centerpty.userapp",
+            "certificate_hash": "7584ebd44fdb8e9bef2f6f93d9730c846ace554e"
+          }
+        },
+        {
+          "client_id": "702193467222-np4516dtvmrs1k8s2vcknf9ghk72vu6m.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.centerpty.userapp",
+            "certificate_hash": "c876728941033a89587599788bef2ab158321c6f"
+          }
+        },
+        {
+          "client_id": "702193467222-banvvpgqd29bq73c2coanc6ddkemje4h.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIyxBDKvsLasv3x5jeVIvVqSH3_8s05kU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "702193467222-banvvpgqd29bq73c2coanc6ddkemje4h.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "702193467222-4508v7letprikc54jligfkqvqsd2dnuk.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.centerpty.store"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

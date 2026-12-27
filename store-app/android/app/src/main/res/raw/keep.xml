@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification sound and small icon are looked up by name at runtime
+     (RawResourceAndroidNotificationSound('notification'), AndroidInitializationSettings('notification_icon')),
+     so release-build resource shrinking sees no reference and would strip them. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/notification,@drawable/notification_icon" />
