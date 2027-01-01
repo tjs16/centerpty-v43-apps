@@ -1,0 +1,102 @@
+# Centerpty User app (com.centerpty.userapp)
+# Fastlane lanes for this Flutter app.
+# Always run from THIS app folder (where pubspec.yaml is), e.g.:
+#   cd user-app
+#   bundle exec fastlane android build_only     # build only, no upload (safe first test)
+#   bundle exec fastlane android beta           # build + upload to Play Internal (draft)
+#   bundle exec fastlane ios build_only         # build only (no signing, no upload)
+#   bundle exec fastlane ios beta               # signed build + upload to TestFlight
+#   bundle exec fastlane bump_build             # pubspec version X.Y.Z+N -> N+1
+#
+# Secrets come from environment variables only. Never commit .jks, .p8,
+# key.properties, or the Google Play JSON key. See FASTLANE-GUIDE.md at repo root.
+
+# Finds this app's pubspec.yaml (run fastlane from the app folder).
+def pubspec_path
+  candidates = [
+    File.join(Dir.pwd, "pubspec.yaml"),
+    File.expand_path("../pubspec.yaml", Dir.pwd),
+    File.expand_path("pubspec.yaml", File.dirname(__FILE__.to_s))
+  ]
+  found = candidates.find { |path| File.exist?(path) }
+  UI.user_error!("pubspec.yaml not found. Run fastlane from this app's folder (where pubspec.yaml is).") if found.nil?
+  found
+end
+
+# Increments ONLY the build number (+N) in pubspec.yaml.
+# Check Play Console / App Store Connect for the live build number BEFORE
+# uploading: never reuse a build number that was already uploaded.
+lane :bump_build do |options|
+  path = pubspec_path
+  content = File.read(path)
+  match = content.match(/^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)/)
+  UI.user_error!("No 'version: X.Y.Z+N' line found in #{path}") if match.nil?
+  new_build = match[4].to_i + 1
+  new_name = options[:name] || "#{match[1]}.#{match[2]}.#{match[3]}"
+  new_line = "version: #{new_name}+#{new_build}"
+  File.write(path, content.sub(/^version:.*$/, new_line))
+  UI.message("pubspec.yaml updated: #{match[0].strip} -> #{new_line}")
+  UI.message("Check the LIVE build number on Play Console / App Store Connect before uploading. Never reuse a build number.")
+end
+
+platform :android do
+  desc "Build signed Android App Bundle only (no upload)"
+  lane :build_only do
+    sh("flutter", "pub", "get")
+    sh("flutter", "build", "appbundle", "--release")
+    UI.message("Built: build/app/outputs/bundle/release/app-release.aab")
+  end
+
+  desc "Build signed AAB and upload to Play Internal testing as a draft release"
+  lane :beta do
+    build_only
+    json_key = ENV["GOOGLE_PLAY_JSON_KEY_PATH"]
+    if json_key.nil? || json_key.empty?
+      UI.user_error!("GOOGLE_PLAY_JSON_KEY_PATH is not set. Add the Play service-account JSON key first - see FASTLANE-GUIDE.md.")
+    end
+    upload_to_play_store(
+      track: "internal",
+      release_status: "draft",
+      aab: "build/app/outputs/bundle/release/app-release.aab",
+      json_key: json_key,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end
+
+platform :ios do
+  desc "Build iOS app only (no codesign, no upload)"
+  lane :build_only do
+    sh("flutter", "pub", "get")
+    sh("flutter", "build", "ios", "--release", "--no-codesign")
+    UI.message("Built iOS app without signing. The beta lane below adds signing + TestFlight upload.")
+  end
+
+  desc "Build signed IPA and upload to TestFlight"
+  lane :beta do
+    sh("flutter", "pub", "get")
+    sh("flutter", "build", "ios", "--release", "--no-codesign")
+    api_key = nil
+    if ENV["APP_STORE_CONNECT_API_KEY_ID"]
+      api_key = app_store_connect_api_key(
+        key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
+        issuer_id: ENV["APP_STORE_CONNECT_ISSUER_ID"],
+        key: ENV["APP_STORE_CONNECT_PRIVATE_KEY"],
+        in_house: false
+      )
+    end
+    build_app(
+      workspace: "ios/Runner.xcworkspace",
+      scheme: "Runner",
+      clean: true,
+      export_method: "app-store",
+      output_directory: "build/ios/ipa"
+    )
+    upload_to_testflight(
+      api_key: api_key,
+      skip_waiting_for_build_processing: true
+    )
+  end
+end

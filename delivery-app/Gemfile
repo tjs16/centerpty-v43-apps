@@ -1,0 +1,9 @@
+source "https://rubygems.org"
+
+# Ruby 3.3 or newer (3.4 preferred by fastlane).
+ruby ">= 3.3.0"
+
+gem "fastlane"
+
+# First time in this app folder, run:  bundle install
+# Then run lanes with:                  bundle exec fastlane lane >

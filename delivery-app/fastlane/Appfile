@@ -1,0 +1,12 @@
+# Centerpty Delivery app - Fastlane Appfile
+# app_identifier = iOS bundle id (public, already in ios/Runner.xcodeproj).
+app_identifier("com.centerpty.delivery")
+
+# Your Apple ID email. This is not a password or secret, but this repo is
+# public: replace the placeholder on your own Mac/CI copy if you prefer.
+# The ios beta lane can instead sign in with an App Store Connect API key
+# (see FASTLANE-GUIDE.md), which does not need apple_id filled in.
+apple_id("REPLACE_WITH_YOUR_APPLE_ID_EMAIL")
+
+# Android applicationId (public, already in android/app/build.gradle.kts).
+package_name("com.centerpty.delivery")

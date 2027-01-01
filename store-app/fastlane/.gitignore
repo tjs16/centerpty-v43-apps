@@ -1,0 +1,18 @@
+# Fastlane generated output
+report.xml
+Preview.html
+test_output/
+screenshots/
+logs/
+
+# Secrets - never commit these
+*.p8
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+google-play-key.json
+keys.json
+.env
+match/
+certs/

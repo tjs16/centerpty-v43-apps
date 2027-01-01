@@ -1,0 +1,162 @@
+name: Fastlane (manual)
+
+# Manual only: nothing runs on push, pull request, or schedule.
+# To run: GitHub repo > Actions > "Fastlane (manual)" > Run workflow.
+# Fastlane itself is free and open-source. This repo is public, so GitHub
+# Actions standard minutes are free for public repositories.
+# Upload is OFF by default: the safe first run is build-only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "Which app folder"
+        required: true
+        type: choice
+        options:
+          - user-app
+          - store-app
+          - delivery-app
+        default: user-app
+      platform:
+        description: "android or ios"
+        required: true
+        type: choice
+        options:
+          - android
+          - ios
+        default: android
+      upload:
+        description: "Upload after build? Keep OFF for the first test run"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    if: ${{ inputs.platform == 'android' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.app }}
+    env:
+      GOOGLE_PLAY_JSON_KEY_PATH: ${{ runner.temp }}/google-play-key.json
+    steps:
+      - name: Check required secrets are added
+        env:
+          GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          for v in GOOGLE_PLAY_JSON_KEY ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub secret(s):$missing - add them in Settings > Secrets and variables > Actions. See FASTLANE-GUIDE.md."
+            exit 1
+          fi
+          echo "All Android secrets are present (values never printed)."
+
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Set up Ruby and install Fastlane gems
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: ${{ inputs.app }}
+
+      - name: Prepare signing files in temp folder only (never committed)
+        env:
+          GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$GOOGLE_PLAY_JSON_KEY" > "$GOOGLE_PLAY_JSON_KEY_PATH"
+          {
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+          } > android/key.properties
+
+      - name: Fastlane Android lane
+        run: |
+          if [ "${{ inputs.upload }}" = "true" ]; then
+            bundle exec fastlane android beta
+          else
+            bundle exec fastlane android build_only
+          fi
+
+      - name: Keep the built AAB as a GitHub artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app }}-android-aab
+          path: ${{ inputs.app }}/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: ignore
+
+  ios:
+    if: ${{ inputs.platform == 'ios' }}
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Set up Ruby and install Fastlane gems
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: ${{ inputs.app }}
+
+      - name: Check iOS upload secrets (only when uploading)
+        if: ${{ inputs.upload }}
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          missing=""
+          for v in APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_PRIVATE_KEY; do
+            if [ -z "${!v}" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub secret(s):$missing - see FASTLANE-GUIDE.md iOS section. iOS signing certificate/profile import is a separate guided step before the first signed GitHub upload; Codemagic signing still works today."
+            exit 1
+          fi
+
+      - name: Fastlane iOS lane
+        run: |
+          if [ "${{ inputs.upload }}" = "true" ]; then
+            bundle exec fastlane ios beta
+          else
+            bundle exec fastlane ios build_only
+          fi
