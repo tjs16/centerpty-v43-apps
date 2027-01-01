@@ -42,8 +42,6 @@ jobs:
     defaults:
       run:
         working-directory: ${{ inputs.app }}
-    env:
-      GOOGLE_PLAY_JSON_KEY_PATH: ${{ runner.temp }}/google-play-key.json
     steps:
       - name: Check required secrets are added
         env:
@@ -92,7 +90,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
-          printf '%s' "$GOOGLE_PLAY_JSON_KEY" > "$GOOGLE_PLAY_JSON_KEY_PATH"
+          printf '%s' "$GOOGLE_PLAY_JSON_KEY" > "$RUNNER_TEMP/google-play-key.json"
           {
             echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
             echo "keyPassword=$ANDROID_KEY_PASSWORD"
@@ -102,6 +100,7 @@ jobs:
 
       - name: Fastlane Android lane
         run: |
+          export GOOGLE_PLAY_JSON_KEY_PATH="$RUNNER_TEMP/google-play-key.json"
           if [ "${{ inputs.upload }}" = "true" ]; then
             bundle exec fastlane android beta
           else
