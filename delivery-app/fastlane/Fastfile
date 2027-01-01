@@ -78,15 +78,22 @@ platform :ios do
   lane :beta do
     sh("flutter", "pub", "get")
     sh("flutter", "build", "ios", "--release", "--no-codesign")
-    api_key = nil
-    if ENV["APP_STORE_CONNECT_API_KEY_ID"]
-      api_key = app_store_connect_api_key(
-        key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
-        issuer_id: ENV["APP_STORE_CONNECT_ISSUER_ID"],
-        key: ENV["APP_STORE_CONNECT_PRIVATE_KEY"],
-        in_house: false
-      )
+    # Guarded preparation (Jan 2027): fail fast with a clear message
+    # instead of dropping into an interactive Apple ID login prompt
+    # on a CI runner. iOS signed upload also needs the certificate
+    # step in FASTLANE-GUIDE.md Part A5 (Match or manual import);
+    # Codemagic/Xcode signing remains the working iOS path until then.
+    %w[APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_PRIVATE_KEY].each do |name|
+      if ENV[name].nil? || ENV[name].empty?
+        UI.user_error!("Missing #{name}. See FASTLANE-GUIDE.md Part A4/A5: add the App Store Connect API key secrets in GitHub Settings > Secrets and variables > Actions (iOS certificate step A5 also required for a signed GitHub upload), or use Codemagic for iOS today.")
+      end
     end
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_ISSUER_ID"],
+      key: ENV["APP_STORE_CONNECT_PRIVATE_KEY"],
+      in_house: false
+    )
     build_app(
       workspace: "ios/Runner.xcworkspace",
       scheme: "Runner",

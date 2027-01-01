@@ -149,7 +149,7 @@ jobs:
             if [ -z "${!v}" ]; then missing="$missing $v"; fi
           done
           if [ -n "$missing" ]; then
-            echo "::error::Missing GitHub secret(s):$missing - see FASTLANE-GUIDE.md iOS section. iOS signing certificate/profile import is a separate guided step before the first signed GitHub upload; Codemagic signing still works today."
+            echo "::error::Missing GitHub secret(s):$missing - see FASTLANE-GUIDE.md Parts A4/A5. iOS signing certificate/profile import (Match or manual) is required before the first signed GitHub upload; Codemagic signing still works today."
             exit 1
           fi
 

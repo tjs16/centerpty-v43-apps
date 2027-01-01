@@ -1,144 +1,369 @@
-# Fastlane setup guide - Centerpty Flutter apps
+# Fastlane + GitHub setup guide — Centerpty next update (step by step)
 
-This repo now has Fastlane ready for the next app update. Fastlane is the free, open-source tool from the reel: it automates building, signing steps, uploading to TestFlight / Google Play, screenshots, metadata, and version bumps with one command per app.
+For: **User app, Store app, Delivery app + React website**
+Repos: `tjs16/centerpty-v43-apps` (all 3 Flutter apps) and
+`Center507/CenterPTY-React-v4.3-ongoing` (React website)
 
-Nothing was built, uploaded, or submitted to any store when this was set up. Codemagic is untouched. No existing app code, version numbers, or signing were changed - only new setup files were added.
+Fastlane gives you one command per app: build → sign with your real
+certificate → upload. GitHub runs it for you, so you do not need a Mac
+for Android, and you do not spend Codemagic minutes for Android.
+Nothing auto-publishes to the public store — uploads go to a safe
+test place first (Play **Internal draft**, TestFlight), and **you**
+press promote/submit yourself.
 
-## What was added
+**Never paste any secret, password, `.p8`, JSON key or certificate
+into chat, email, or code.** Secrets go only in GitHub
+Settings → Secrets, or your own Wallet/password manager.
 
-For each app (`user-app`, `store-app`, `delivery-app`):
+---
 
-- `fastlane/Fastfile` - the commands (lanes): Android build/upload, iOS build/upload, and a safe build-number bump.
-- `fastlane/Appfile` - bundle id / package name (already public in the project files).
-- `fastlane/.gitignore` - keeps keys and generated junk out of GitHub.
-- `Gemfile` - installs Fastlane with Ruby 3.3+ (3.4 preferred).
+## 0. What is already ready, and the one warning first
 
-At the repo root:
+Already in GitHub (verified, nothing built or uploaded yet):
 
-- `.github/workflows/fastlane-manual.yml` - a manual GitHub Actions workflow. It never runs by itself. You press "Run workflow" yourself, and upload is OFF by default (build-only first). This repo is public, so GitHub Actions standard minutes are free for public repositories - this does not use Codemagic minutes.
-- `FASTLANE-GUIDE.md` - this file.
+| App | Folder | Android package / iOS bundle id | Repo version now |
+|---|---|---|---|
+| User app | `user-app` | `com.centerpty.userapp` | `4.0.2+31` ⚠️ see below |
+| Store app | `store-app` | `com.centerpty.store` | `4.1.0+15` |
+| Delivery app | `delivery-app` | `com.centerpty.delivery` | `4.1.0+15` |
 
-## The reel claims, checked
+- Android lanes per app: `build_only` (build only) and `beta`
+  (build + upload to Play Internal as **draft**).
+- iOS lanes per app: `build_only` (compile check, no signing) and
+  `beta` (signed build + TestFlight upload — needs Part A4 + A5
+  finished first, see the honest status box in A5).
+- React: separate manual workflow **React build (manual)** —
+  build only, downloads as an artifact, **never deploys**.
+  Fastlane is only for phone apps, it cannot build a website.
 
-True: Fastlane is free and open-source (MIT license, fastlane/fastlane). One command can build + sign-step + upload. It can automate version/metadata and screenshots.
+⚠️ **STOP — build numbers can never be reused.** Before the first
+new build, check the live build number in Play Console / App Store
+Connect for that app.
+Known mismatch: repo User app says `4.0.2+31`, but live App Store
+User app is build **33**. So for User app first: change pubspec to
+`4.0.2+33`, then bump to `+34`. Do **not** upload `+31` or `+32`.
+Store/Delivery repo `+15` matched the last builds — still re-check
+the consoles before uploading. (On your Mac, per app folder:
+`bundle exec fastlane bump_build` adds +1 safely.)
 
-Limits the reel does not show:
+---
 
-- iOS builds need a Mac (Xcode only runs on macOS). GitHub macOS runners or Codemagic Mac machines do this; a Windows/Linux PC cannot build iOS.
-- Signing still needs your real certificates/keys. Fastlane automates using them; it does not create your Apple or Google accounts.
-- App Store screenshots with `snapshot` need UI tests running in simulators. That part is NOT set up yet (phase 2 below) - uploading builds works without it.
-- "One command" assumes secrets (Play JSON key, keystore, App Store Connect API key) are added once first. That one-time setup is below.
+## PART A — Sign-in and certificates (one time only)
 
-Official docs: https://docs.fastlane.tools - repo: https://github.com/fastlane/fastlane
+### A1. Where GitHub secrets live (same place for everything below)
 
-## STOP - check live build numbers before the next update
+1. Open the repo on GitHub: **tjs16/centerpty-v43-apps**
+2. Top menu: **Settings**
+3. Left menu: **Secrets and variables → Actions**
+4. **Secrets** tab → **New repository secret**
+5. Name: type the exact name below (no spaces). Value: paste.
+   Click **Add secret**. Repeat for each name.
 
-Build numbers can never be reused. Always check the live number first in Play Console / App Store Connect for that app, then make the repo match.
+Secret names are case-sensitive. One set serves all 3 apps
+(the Play JSON key must have access to all 3 apps, see A2).
 
-Known mismatch to fix first: in this repo `user-app/pubspec.yaml` says `4.0.2+31`, but the live App Store User app is 4.0.2 build 33. Before the next User build: set user-app pubspec to `4.0.2+33`, then bump to `+34` (lane below) or edit manually. Do not upload +32.
+### A2. Google Play sign-in — service account JSON key
 
-`store-app` and `delivery-app` pubspec say `4.1.0+15`, matching their last builds - still re-check the consoles before uploading.
+This is how GitHub signs in to Play Console for you. No password
+is stored.
 
-## One-time secret setup (GitHub Actions Android path)
+1. Go to **play.google.com/console** and sign in with the Google
+   account that owns your Play developer account.
+2. Left menu: **Setup → API access**.
+3. If you have never created one: click **Create service account**.
+   This opens Google Cloud Console in a new tab:
+   - **IAM & Admin → Service Accounts → Create service account**
+   - Name: `fastlane-play` (Service account ID will fill itself)
+   - Click **Create and continue**, then **Done**
+     (do not add any Google Cloud role — Play access is given
+     in Play Console next).
+4. Go back to Play Console **Setup → API access**. Wait a few
+   minutes until the new service account email (ends with
+   `iam.gserviceaccount.com`) appears in the list.
+5. Click that service account → **Grant access**.
+   Do this **once per app** (User, Store, Delivery):
+   - App permissions → pick the app
+   - Role: **View app information and manage releases**
+   - **Invite user** / Save
+6. Back in Google Cloud Console → your service account →
+   **Keys** tab → **Add Key → Create new key → JSON → Create**.
+   A `.json` file downloads — **this download happens only once.**
+   Save that file in a safe place (your own drive/Wallet backup).
+7. Open the JSON file in a text editor, copy **all** of it.
+8. GitHub (A1) → secret name **`GOOGLE_PLAY_JSON_KEY`** → paste
+   the whole JSON → Add secret. No extra quotes around it.
 
-Do this once. Never paste secret values into chat, code, or commits.
+If you already made a Play service account before, reuse it —
+just make sure it has access to all 3 apps (step 5) and the JSON
+key (step 6).
 
-In Play Console for EACH app (or one service account used for all three, with access to each app):
+### A3. Android certificate — reuse your existing keystore (do NOT make a new one)
 
-1. Play Console > Setup > API access > create/find a service account > create a JSON key (download it - you only get this file once).
-2. In the same API access page, grant that service account app access: "View app information and manage releases" for user/store/delivery as needed.
-3. On your own computer, turn the JSON file into a GitHub secret value. Easiest: open the JSON file in a text editor, copy ALL of it, and paste it into the secret box (GitHub secrets accept multi-line values).
+Play will reject a new upload key unless you go through Google's
+long upload-key reset. So reuse the **same** `.jks` upload
+keystore your current Play builds are signed with (the one on
+your laptop / in Codemagic today).
 
-Android upload keystore (the same `.jks` you sign releases with today):
+Check you have the right file (on your own computer):
+1. Play Console → app → **Setup → App signing**.
+   Copy the **Upload key certificate → SHA-1 fingerprint**.
+2. In the folder with your `.jks`, run in Terminal / Command Prompt:
+   ```
+   keytool -list -v -keystore your-upload-keystore.jks
+   ```
+   Enter the keystore password (on your own machine only).
+   The **SHA1** shown for your alias must match the Upload key
+   SHA-1 from step 1. (It will *not* match the "App signing key"
+   SHA-1 — Google holds that one, that is normal.)
 
-1. On YOUR Mac/PC terminal, in the folder with your `.jks` file, run:
-   `base64 -i your-upload-keystore.jks | pbcopy` (Mac) - this copies the encoded keystore.
-   Windows/Linux equivalent: `base64 your-upload-keystore.jks > keystore.b64` then use that text.
-2. Paste that as the secret. Keep the original `.jks` file and its passwords backed up in your password manager / Wallet - if the upload keystore is lost, Google Play updates become a long recovery process.
+Encode the keystore as one line of text (this text is safe to
+put in a GitHub Secret, the file itself never goes to GitHub):
+- **Mac:** `base64 -i your-upload-keystore.jks | tr -d '\n' | pbcopy`
+  (now pasted with ⌘V)
+- **Linux:** `base64 -w0 your-upload-keystore.jks > keystore.b64`
+  then copy the text inside that file
+- **Windows (PowerShell):**
+  `[Convert]::ToBase64String([IO.File]::ReadAllBytes("your-upload-keystore.jks")) | Set-Clipboard`
 
-Add these in GitHub: repo > Settings > Secrets and variables > Actions > New repository secret:
+Then add these 4 secrets (A1), values from your own backup /
+Wallet item **"Centerpty JKS signing"** — never from chat:
 
-| Secret name | What it is |
+| Secret name | Value |
 |---|---|
-| `GOOGLE_PLAY_JSON_KEY` | Full contents of the Play service-account JSON file |
-| `ANDROID_KEYSTORE_BASE64` | Base64 of your `.jks` upload keystore (step above) |
-| `ANDROID_KEY_ALIAS` | The key alias inside the `.jks` |
-| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
-| `ANDROID_KEY_PASSWORD` | Key password (often same as keystore password) |
+| `ANDROID_KEYSTORE_BASE64` | the one-line base64 from above |
+| `ANDROID_KEY_ALIAS` | the alias name inside the `.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
+| `ANDROID_KEY_PASSWORD` | key password (often same as above) |
 
-These names are per-repo, so the same keystore secrets can be reused for all three apps if they share the upload key. The Play JSON key needs access to each app it uploads to.
+Keep the original `.jks` file + both passwords backed up in two
+safe places. Losing the upload key is the one hard-to-fix mistake.
 
-iOS secrets (needed only for GitHub iOS upload - Codemagic/local Mac signing works today without them):
+> How it works in the run: GitHub decodes the base64 into a
+> temporary file on the runner, writes `key.properties` there,
+> builds, and deletes everything when the run ends. The keystore
+> is never committed to the repo.
 
-| Secret name | What it is |
+### A4. Apple sign-in — App Store Connect API key (for TestFlight upload)
+
+This replaces Apple ID password + 2FA login. GitHub signs in
+with this API key instead. You must be Account Holder/Admin of
+the Apple Developer team to create it.
+
+1. Go to **appstoreconnect.apple.com**, sign in with your Apple ID.
+2. Top menu: **Users and Access** → **Integrations** tab →
+   **App Store Connect API**.
+3. **Generate API Key** (or +):
+   - Name: `Fastlane GitHub`
+   - Role: **App Manager** (enough to upload builds; Admin also works)
+   - Click **Generate**.
+4. On that page copy two things now:
+   - **Key ID** (short code, e.g. `ABC1234XYZ`)
+   - **Issuer ID** (long code shown at the top of the Integrations page)
+5. Click **Download** on your new key — you get one `.p8` file.
+   Save it safely. Open it in a text editor: it starts with
+   `-----BEGIN PRIVATE KEY-----`.
+6. Add 3 GitHub secrets (A1):
+
+| Secret name | Value |
 |---|---|
-| `APP_STORE_CONNECT_API_KEY_ID` | App Store Connect > Users and Access > Integrations > App Store Connect API: Key ID |
-| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID on that same page |
-| `APP_STORE_CONNECT_PRIVATE_KEY` | Full contents of the downloaded `.p8` file (one-time download) |
+| `APP_STORE_CONNECT_API_KEY_ID` | Key ID from step 4 |
+| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID from step 4 |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | **whole contents** of the `.p8` file |
 
-Still needed before the first GitHub-hosted signed iOS upload: importing your distribution certificate + provisioning profile into the runner keychain. That is a separate guided step - ask Wabi when you are ready, or keep using Codemagic/Xcode signing for iOS and only move Android to GitHub Actions first (recommended order).
+The same 3 secrets work for User, Store and Delivery (same
+Apple account). Nothing here is needed for Android or React.
 
-## Next update - exact steps
+### A5. iOS certificate + provisioning profile — READ THIS STATUS BOX
 
-### Option A - GitHub Actions (recommended first test: build only)
+An empty GitHub Mac runner has **none** of your iOS certificates.
+Today your iOS builds sign fine through **Codemagic / your Mac** —
+that path is untouched and still works. A signed GitHub iOS
+upload needs one of these two certificate methods set up first:
 
-1. Merge/confirm this setup is on `main` (it is, if you are reading this file in the repo).
-2. Fix the build number first (user-app mismatch above). Either edit `pubspec.yaml` version yourself, or on your Mac run the bump lane from step "Option B".
-3. GitHub repo > Actions > "Fastlane (manual)" > Run workflow:
-   - app: `user-app` (or store/delivery)
-   - platform: `android`
-   - upload: leave OFF for the first test. This builds the signed AAB and keeps it as a downloadable artifact. No store upload happens.
-4. If the build-only run passes, run it again with upload ON. It uploads to Play Internal testing as a DRAFT release. Check it in Play Console > Testing > Internal testing, then promote it yourself when ready. Nothing auto-publishes to production.
-5. iOS: same workflow with platform `ios`, upload OFF, is a compile-only test. Signed TestFlight upload from GitHub waits for the iOS signing step above; until then keep iOS releases on Codemagic/your Mac as today.
+**Status today:** the Android auto-upload path is fully ready
+once A1–A3 are done. For iOS, the workflow already checks the
+A4 API-key secrets and the Fastlane lane now stops immediately
+with a clear message if sign-in is missing (no hanging login
+prompt). What is **not** added yet is the certificate storage
+step (Match lane or manual import into the runner). Do not run
+GitHub iOS with upload ON until that step is added — ask Wabi
+to add it, then do the certificate steps below. Until then use
+Codemagic/Xcode for iOS TestFlight, exactly as today.
 
-### Option B - Your own Mac (full control, no CI minutes)
+**Method 1 — Fastlane Match (recommended when you move iOS to GitHub):**
+1. Create a **new private** GitHub repo, e.g.
+   `Center507/centerpty-ios-certs`. Never use the public apps repo
+   for certificates.
+2. Choose a strong Match password yourself; save it in Wallet.
+3. On your Mac, once the Match lane is added in the apps repo:
+   `bundle exec fastlane ios match_appstore`
+   Match creates/renews the Apple Distribution certificate +
+   App Store provisioning profile for all 3 bundle IDs using the
+   A4 API key, and stores them encrypted in that private repo.
+4. Add secrets: `MATCH_GIT_URL` (private certs repo URL),
+   `MATCH_PASSWORD` (your Match password), `MATCH_KEYCHAIN_NAME`
+   + `MATCH_KEYCHAIN_PASSWORD` (any new passwords you choose for
+   the runner's temporary keychain — make fresh ones, do not
+   reuse your Mac password).
+5. Later runs use the certificate automatically. No `.p12` files
+   to handle by hand.
 
-1. Install Ruby (3.3+, 3.4 preferred) without breaking macOS system Ruby: `brew install rbenv && rbenv install 3.4` then `rbenv global 3.4`. (Linux/Windows can do Android only; iOS needs the Mac.)
-2. In the app folder: `bundle install`
-3. Fix the build number (see STOP above), or run: `bundle exec fastlane bump_build`
-4. Android test build: `bundle exec fastlane android build_only`
-5. Android upload: set the Play key path once in your terminal, for example:
-   `export GOOGLE_PLAY_JSON_KEY_PATH=/path/to/google-play-key.json`
-   then `bundle exec fastlane android beta`
-   Your `android/key.properties` must point at your real `.jks` (it already does on your build machine - the repo code reads it and falls back to debug signing if missing, so check the AAB is really signed before promoting).
-6. iOS TestFlight (Mac with Xcode signing set up for the app):
-   `bundle exec fastlane ios beta`
-   Fill `fastlane/Appfile` `apple_id` on your Mac copy first, or set the three App Store Connect API key env vars (`APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_PRIVATE_KEY` with the `.p8` file contents) and the lane uses the API key instead of Apple-ID login.
+**Method 2 — Manual import (only if you prefer files):**
+1. On the Mac that built your current iOS apps, open
+   **Keychain Access** → find your **Apple Distribution**
+   certificate (with private key) → right-click → Export →
+   save as `.p12` with a password you choose. Save that password.
+2. On **developer.apple.com → Certificates, Identifiers & Profiles
+   → Profiles**, create one **App Store Connect** profile for
+   EACH bundle ID (`com.centerpty.userapp`, `com.centerpty.store`,
+   `com.centerpty.delivery`), select the Distribution certificate,
+   download each `.mobileprovision`.
+3. Base64-encode (same commands as A3) and add per-app secrets,
+   e.g. `IOS_USER_DIST_CERT_BASE64`,
+   `IOS_USER_DIST_CERT_PASSWORD`,
+   `IOS_USER_PROVISIONING_PROFILE_BASE64` — and repeat with
+   `IOS_STORE_…` / `IOS_DELIVERY_…` (profiles differ per app;
+   the one Distribution certificate can be shared).
+4. The import-into-runner step must be added to the workflow
+   before the first signed run (same "ask Wabi" step as Match).
 
-### Option C - Keep Codemagic exactly as today
+Screenshots/metadata automation (`snapshot`, `deliver`, `supply`)
+are still **not** set up — store text and screenshots are edited
+in the consoles for now. Uploading builds does not need them.
 
-Nothing above changes Codemagic. You can later run the same Fastlane lanes inside Codemagic simply by replacing that workflow's build/upload script steps with `bundle exec fastlane ...` - ask before changing the working Codemagic setup.
+---
 
-## What each lane does
+## PART B — React website (no Fastlane, no secrets)
 
-- `bump_build` - reads `pubspec.yaml`, adds +1 to the build number, writes it back, prints old -> new. Optional: `bundle exec fastlane bump_build name:4.0.3` also changes the version name. It does not upload anything.
-- `android build_only` - `flutter pub get` + `flutter build appbundle --release`. Output: `build/app/outputs/bundle/release/app-release.aab`.
-- `android beta` - build_only, then uploads that AAB to Play Internal testing as a draft release.
-- `ios build_only` - `flutter build ios --release --no-codesign` (compile check only).
-- `ios beta` - builds the signed IPA with gym (`build_app`) using existing Xcode signing, uploads to TestFlight.
+Fastlane cannot build websites. The React repo
+**Center507/CenterPTY-React-v4.3-ongoing** has its own manual
+workflow instead. Its 3 settings are **public** values baked
+into the website JavaScript, so they go in **Variables**, not
+Secrets (no certificate, no sign-in key needed).
 
-Run all lanes from the app folder (where `pubspec.yaml` is), never from the repo root.
+1. Open **Center507/CenterPTY-React-v4.3-ongoing** on GitHub →
+   **Settings → Secrets and variables → Actions → Variables tab**
+   → **New repository variable** (×3):
+   - `NEXT_PUBLIC_BASE_URL` — copy the **exact value** from the
+     `.env` used to build your current live React site (the dash
+     API address). Do not guess a new one for the first test.
+   - `NEXT_CLIENT_HOST_URL` — exact value from that same `.env` line.
+   - `NEXT_PUBLIC_SITE_VERSION` — exact value from that same `.env`
+     line (site version label).
+   Copying the working live values is the safe first step. If
+   `NEXT_PUBLIC_BASE_URL` is empty, the build still runs but the
+   built site cannot reach dash (workflow warns you).
+2. **Actions** tab → **React build (manual)** → **Run workflow**.
+3. When green, download artifact **`centerpty-react-build`** from
+   the run page to check the output.
+4. Deploying that artifact to a server is a **separate approved
+   step** (backup → swap → verify) — this workflow never deploys,
+   and nothing on centerpty.com changes from a build run alone.
 
-## Phase 2 - not set up yet (on purpose)
+---
 
-- Screenshots (`snapshot`/`capture_screenshots`): needs UI tests in iOS simulators / Android emulators. Uploading/screenshots folder must be created first.
-- Store metadata automation (`supply` for Play, `deliver` for App Store): create `fastlane/metadata/...` text files per language, then remove the `skip_upload_metadata: true` lines in the Android lane. Until then, edit release notes/metadata in the consoles (first uploads).
-- iOS certificate/profile import into GitHub macOS runners (see secrets section).
-- Match (certificate sync via a private Git repo): only if the team grows; one developer does not need it today, and it must never use this public repo for certificates.
+## PART C — Run your next update (exact click-by-click)
 
-## Safety rules
+### C0. Before every run (all apps)
+1. Check live build number: Play Console / App Store Connect →
+   the app → latest build. Repo pubspec `+N` must be **higher**.
+2. Fix User app first time: pubspec `4.0.2+31` → `4.0.2+33`,
+   then bump to `+34` (console check, then edit or
+   `bundle exec fastlane bump_build` on your Mac).
+3. Push your code changes to `main`. Nothing runs by itself.
 
-- Never commit: `.jks`, `.p12`, `.mobileprovision`, `.p8`, `google-play-key.json`, `key.properties`, `.env`. `fastlane/.gitignore` already ignores these names - do not remove those lines.
-- This repo is public (made public for Agent 1 access). Secrets live ONLY in GitHub Secrets or your own machine. Appfile bundle ids/package names are public already; `apple_id` is left as a placeholder for that reason.
-- First upload for each app: build-only run first, then draft/internal upload, check in the console, promote manually.
-- Keep one backup of the Android upload keystore + passwords and the Play JSON key outside GitHub (password manager/Wallet + your own drive). Losing the upload key is the hard-to-fix mistake.
-- To undo this setup: revert the single "Add Fastlane setup" commit. No app code depends on it.
+### C1. Android — first test (build only, no upload)
+For each app, repeat:
+1. GitHub repo **tjs16/centerpty-v43-apps** → **Actions** tab →
+   **Fastlane (manual)** → **Run workflow**
+2. `app` = `user-app` (then again `store-app`, `delivery-app`)
+3. `platform` = `android`
+4. `upload` = **leave OFF** → Run
+5. Green run = signed AAB built; download artifact
+   `user-app-android-aab` etc. from the run page if you want to inspect it.
+No store was touched.
 
-## Troubleshooting (plain answers)
+### C2. Android — auto-upload to Play Console (Internal draft)
+Same run as C1, but `upload` = **ON**.
+1. It rebuilds the signed AAB and uploads to
+   **Play Console → Testing → Internal testing** as a **draft**
+   release. Nobody sees it yet.
+2. Open Play Console → app → Testing → Internal testing →
+   open the draft → check release notes → **Promote** /
+   **Start rollout to Internal** yourself when ready.
+3. Production release stays manual in Play Console, as today.
+Nothing auto-publishes live.
 
-- "GOOGLE_PLAY_JSON_KEY_PATH is not set" / workflow says a secret is missing: that secret name is not added in Settings > Secrets > Actions yet, or the JSON was pasted half. Re-copy the full JSON file contents.
-- Play upload permission error: grant the service account "View app information and manage releases" for THAT app in API access, and wait a few minutes - Google can take a little while to apply it.
-- AAB signed wrong / Play rejects: run `android build_only` on your Mac where `android/key.properties` is correct and compare; in GitHub Actions the workflow writes key.properties from secrets into the temp keystore - check the secret names above, especially `ANDROID_KEY_ALIAS`.
-- iOS beta fails at signing on GitHub: expected until the certificate/profile import step is done. Use Codemagic or your Mac for iOS today; Android GitHub path is ready now.
-- Ruby version error: fastlane needs Ruby 3.3+. On Mac use rbenv (Option B); GitHub workflow already installs Ruby 3.4.
-- Build number rejected ("already used"): you reused a number. Check the console's latest build, update pubspec above it, rebuild. Never decrement.
+### C3. iOS — TestFlight
+- **Today (recommended):** keep using Codemagic / your Mac exactly
+  as now. GitHub iOS with `upload` OFF is only a compile check.
+- **After A4 + A5 are finished and the Match/import lane is added:**
+  same Fastlane (manual) run with `platform` = `ios`,
+  `upload` = ON → signed IPA uploads to **TestFlight** →
+  in App Store Connect → TestFlight → wait for processing →
+  add to a test group / submit for App Review **yourself**.
+  TestFlight upload never submits for review by itself.
+
+### C4. React — build check
+Actions → **React build (manual)** → Run workflow → download
+`centerpty-react-build` artifact → deploy only in a separate
+approved step (Part B step 4).
+
+### C5. On your own Mac instead (optional, same lanes)
+1. Install Ruby 3.3+ (3.4 preferred): `brew install rbenv && rbenv install 3.4 && rbenv global 3.4`
+2. Per app folder: `bundle install`
+3. `bundle exec fastlane bump_build` (after console check)
+4. Android: `bundle exec fastlane android build_only`, then
+   `export GOOGLE_PLAY_JSON_KEY_PATH=/path/to/key.json` and
+   `bundle exec fastlane android beta`
+5. iOS (Mac only, after A4/A5): `bundle exec fastlane ios beta`
+   Run lanes from the app folder (where `pubspec.yaml` is),
+   never from the repo root.
+
+---
+
+## PART D — Troubleshooting (plain answers)
+
+- **"Missing GitHub secret(s): …"** — that exact name is not in
+  Settings → Secrets and variables → Actions → Secrets yet, or
+  it was pasted half. Re-copy the full value. Names are exact.
+- **Play upload permission error** — grant the service account
+  "View app information and manage releases" **for that app**
+  (A2 step 5), then wait a few minutes and re-run.
+- **Play rejects the AAB / wrong signing** — wrong upload
+  keystore. Re-check A3: the `.jks` SHA-1 must match Play
+  Console → App signing → **Upload key** SHA-1. Check
+  `ANDROID_KEY_ALIAS` spelling.
+- **"GOOGLE_PLAY_JSON_KEY_PATH is not set" (local Mac)** — export
+  the path first (C5 step 4). In GitHub Actions this is automatic.
+- **iOS upload run fails asking for sign-in / certificates** —
+  expected until A4 + A5 are done. Use Codemagic for iOS today;
+  the lane now stops fast with this message instead of hanging.
+- **Build number rejected ("already used")** — you reused a
+  number. Check the console's latest build, raise pubspec `+N`
+  above it, rebuild. Never go backwards.
+- **React build runs but site cannot reach dash** — Variables
+  from Part B are empty/wrong. Copy the exact live `.env` values.
+- **Run stuck / red immediately at 0s** — usually a workflow
+  file problem, not your app. Screenshot the run page and share
+  it in chat (no secret values in the screenshot).
+
+## Safety rules (keep these always)
+
+- Never commit or share: `.jks`, `.p12`, `.mobileprovision`,
+  `.p8`, `google-play-key.json`, `key.properties`, `.env`.
+  `fastlane/.gitignore` already blocks these names — keep it.
+- This apps repo is public (for Agent 1 access). Secrets live
+  **only** in GitHub Secrets. Certificates, if Match is used,
+  live only in a **separate private** certs repo.
+- First run per app: build-only (upload OFF) → then draft
+  upload → check the console → promote yourself.
+- Keep backups: upload `.jks` + passwords, Play JSON key, `.p8`
+  file — in your Wallet/password manager and your own drive.
+- Codemagic is untouched by all of this. You can switch an app
+  back to Codemagic any time; nothing here locks you in.
+- To undo this setup: revert the Fastlane setup commit(s) in
+  GitHub. No app code depends on it.
+
+Official docs: https://docs.fastlane.tools
+Fastlane source (MIT): https://github.com/fastlane/fastlane
