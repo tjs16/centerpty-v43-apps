@@ -44,6 +44,7 @@ jobs:
         working-directory: ${{ inputs.app }}
     steps:
       - name: Check required secrets are added
+        working-directory: ${{ github.workspace }}
         env:
           GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
